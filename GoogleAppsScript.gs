@@ -2,6 +2,7 @@ const SPREADSHEET_ID = '1nm3-ABWBH9zf_GwwY38FoJxkPo6g0pjWyq_2Un3wZME';
 const RESPONSES_SHEET = 'Anmeldungen';
 const SUMMARY_SHEET = 'Auswertung';
 const PERSONALIZATION_SHEET = 'Personalisierung';
+const OPEN_INVITATIONS_SHEET = 'Offene Einladungen';
 const ADMIN_PASSWORD = '2702';
 const AUTH_BUILD = '2026-11-02-1';
 const HEADERS = [
@@ -67,6 +68,7 @@ function setupRsvpSpreadsheet() {
   responses.getRange(1, 1, responses.getMaxRows(), HEADERS.length)
     .applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY);
   ensureSummaryChangeTrigger_(spreadsheet);
+  ensureRsvpEditTrigger_(spreadsheet);
 
   const summary = getOrCreateSheet_(spreadsheet, SUMMARY_SHEET);
   summary.getRange('A1:B1').setValues([['Auswertung', 'Anzahl Personen']]);
@@ -82,6 +84,7 @@ function setupRsvpSpreadsheet() {
     .setFontColor('#ffffff')
     .setFontWeight('bold');
   updateSummaryCounts_(responses, summary);
+  syncOpenInvitations_(spreadsheet);
 }
 
 function doGet() {
@@ -169,6 +172,7 @@ function doPost(event) {
     ]);
     sheet.getRange(lastRow + 1, 1, rows.length, HEADERS.length).setValues(rows);
     updateSummaryCounts_(sheet, spreadsheet.getSheetByName(SUMMARY_SHEET));
+    syncOpenInvitations_(spreadsheet);
   } finally {
     lock.releaseLock();
   }
@@ -181,6 +185,7 @@ function generatePersonalizationPasswords() {
 
   sheet.getRange('B3:B4').setValues([[ADMIN_PASSWORD], [ADMIN_PASSWORD]]);
   syncPersonalizationPasswords_(sheet);
+  syncOpenInvitations_(SpreadsheetApp.openById(SPREADSHEET_ID));
 }
 
 function setupPersonalizationEditTrigger() {
@@ -197,6 +202,7 @@ function setupPersonalizationEditTrigger() {
     ScriptApp.newTrigger(handler).forSpreadsheet(spreadsheet).onEdit().create();
   }
   syncPersonalizationPasswords_(sheet);
+  syncOpenInvitations_(spreadsheet);
 }
 
 function syncPersonalizationPasswordsOnEdit_(event) {
@@ -212,6 +218,23 @@ function syncPersonalizationPasswordsOnEdit_(event) {
   if (!lock.tryLock(10000)) throw new Error('Could not lock personalization sheet to update passwords.');
   try {
     syncPersonalizationPasswords_(sheet);
+    syncOpenInvitations_(SpreadsheetApp.openById(SPREADSHEET_ID));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function refreshRsvpSheetsOnEdit_(event) {
+  if (!event || !event.range) throw new Error('This function must be run by its spreadsheet edit trigger.');
+  const editedSheet = event.range.getSheet();
+  if (editedSheet.getName() !== RESPONSES_SHEET || event.range.getLastRow() < 2) return;
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error('Could not lock RSVP sheets to refresh their summaries.');
+  try {
+    const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+    updateSummaryCounts_(editedSheet, spreadsheet.getSheetByName(SUMMARY_SHEET));
+    syncOpenInvitations_(spreadsheet);
   } finally {
     lock.releaseLock();
   }
@@ -354,6 +377,80 @@ function getOrCreateSheet_(spreadsheet, name) {
   return spreadsheet.getSheetByName(name) || spreadsheet.insertSheet(name);
 }
 
+function syncOpenInvitations_(spreadsheet) {
+  const personalization = spreadsheet.getSheetByName(PERSONALIZATION_SHEET);
+  if (!personalization) throw new Error(`The "${PERSONALIZATION_SHEET}" sheet is missing.`);
+  const invitations = getOrCreateSheet_(spreadsheet, OPEN_INVITATIONS_SHEET);
+  const lastPersonalizationRow = personalization.getLastRow();
+  const guests = lastPersonalizationRow >= 5
+    ? personalization.getRange(5, 1, lastPersonalizationRow - 4, 2).getDisplayValues()
+    : [];
+  const invitationsByPassword = new Map();
+
+  guests.forEach(([name, password]) => {
+    const guestName = name.trim();
+    const code = password.trim();
+    if (!guestName || !/^\d{4}$/.test(code)) return;
+    if (!invitationsByPassword.has(code)) invitationsByPassword.set(code, []);
+    invitationsByPassword.get(code).push(guestName);
+  });
+
+  const responses = spreadsheet.getSheetByName(RESPONSES_SHEET);
+  if (!responses) throw new Error(`The "${RESPONSES_SHEET}" sheet is missing.`);
+  const respondedPasswords = new Set();
+  if (responses.getLastRow() > 1) {
+    responses.getRange(2, 2, responses.getLastRow() - 1, HEADERS.length - 1)
+      .getDisplayValues()
+      .forEach(([status, , , , , password]) => {
+        const code = password.trim();
+        if (['Zusage', 'Absage'].includes(status.trim()) && /^\d{4}$/.test(code)) {
+          respondedPasswords.add(code);
+        }
+      });
+  }
+
+  const rows = Array.from(invitationsByPassword)
+    .filter(([code]) => !respondedPasswords.has(code))
+    .map(([code, names]) => [code, safeCell_(names.join('\n')), 'Offen']);
+  const headers = ['Personalisierungsnummer', 'Name(n)', 'Status'];
+  const clearRowCount = Math.max(invitations.getLastRow(), rows.length + 1, 1);
+  invitations.getRange(1, 1, clearRowCount, headers.length).clearContent();
+  invitations.getRange(2, 1, Math.max(1, invitations.getMaxRows() - 1), 1).setNumberFormat('@');
+  invitations.getRange(1, 1, 1, headers.length).setValues([headers]);
+  if (rows.length) {
+    invitations.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  }
+
+  invitations.setFrozenRows(1);
+  invitations.setTabColor('#b77860');
+  invitations.setColumnWidth(1, 190);
+  invitations.setColumnWidth(2, 260);
+  invitations.setColumnWidth(3, 140);
+  invitations.getRange(1, 1, invitations.getMaxRows(), headers.length)
+    .setVerticalAlignment('top')
+    .setWrap(true);
+  invitations.getRange(1, 1, 1, headers.length)
+    .setBackground('#536b59')
+    .setFontColor('#ffffff')
+    .setFontWeight('bold');
+  if (!invitations.getFilter()) {
+    invitations.getRange(1, 1, invitations.getMaxRows(), headers.length).createFilter();
+  }
+  const invitationIndex = invitations.getIndex();
+  const personalizationIndex = personalization.getIndex();
+  const targetIndex = invitationIndex < personalizationIndex
+    ? personalizationIndex
+    : personalizationIndex + 1;
+  if (invitationIndex !== targetIndex) {
+    const activeSheet = spreadsheet.getActiveSheet();
+    spreadsheet.setActiveSheet(invitations);
+    spreadsheet.moveActiveSheet(targetIndex);
+    if (activeSheet && activeSheet.getSheetId() !== invitations.getSheetId()) {
+      spreadsheet.setActiveSheet(activeSheet);
+    }
+  }
+}
+
 function values_(value) {
   return (Array.isArray(value) ? value : value ? [value] : []).map(String);
 }
@@ -392,12 +489,30 @@ function ensureSummaryChangeTrigger_(spreadsheet) {
   }
 }
 
+function ensureRsvpEditTrigger_(spreadsheet) {
+  const handler = 'refreshRsvpSheetsOnEdit_';
+  const exists = ScriptApp.getProjectTriggers().some(trigger =>
+    trigger.getHandlerFunction() === handler
+    && trigger.getTriggerSourceId() === spreadsheet.getId()
+  );
+  if (!exists) {
+    ScriptApp.newTrigger(handler).forSpreadsheet(spreadsheet).onEdit().create();
+  }
+}
+
 function refreshSummaryOnSpreadsheetChange_(event) {
-  if (!['EDIT', 'REMOVE_ROW'].includes(event.changeType)) return;
-  const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
-  const responses = spreadsheet.getSheetByName(RESPONSES_SHEET);
-  if (!responses) throw new Error(`The "${RESPONSES_SHEET}" sheet is missing.`);
-  updateSummaryCounts_(responses, spreadsheet.getSheetByName(SUMMARY_SHEET));
+  if (!['INSERT_ROW', 'REMOVE_ROW'].includes(event.changeType)) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error('Could not lock RSVP sheets to refresh after row changes.');
+  try {
+    const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const responses = spreadsheet.getSheetByName(RESPONSES_SHEET);
+    if (!responses) throw new Error(`The "${RESPONSES_SHEET}" sheet is missing.`);
+    updateSummaryCounts_(responses, spreadsheet.getSheetByName(SUMMARY_SHEET));
+    syncOpenInvitations_(spreadsheet);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function resultPage_(success, requestId, details) {
