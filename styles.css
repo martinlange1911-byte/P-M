@@ -725,6 +725,14 @@ nav a:hover::after {
 }
 
 /* Gestaltet den Geschenkbereich. */
+#geschenke .section-heading {
+  text-align: center;
+}
+
+#geschenke .gift-card-link {
+  text-align: center;
+}
+
 .dresscode {
   background: #fffdf8;
 }
