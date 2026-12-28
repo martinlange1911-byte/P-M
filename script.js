@@ -6,6 +6,11 @@ function updateCountdown(){const now=new Date();let diff=Math.max(0,weddingDate-
 updateCountdown();setInterval(updateCountdown,1000);
 const toggle=document.querySelector('.menu-toggle'),nav=document.querySelector('#nav');toggle?.addEventListener('click',()=>{const open=nav.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'×':'☰'});nav?.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');toggle?.setAttribute('aria-expanded','false');if(toggle)toggle.textContent='☰'}));
 const rsvpForm=document.querySelector('#rsvp-form');
+const calendarSubscribeButton=document.querySelector('#calendar-subscribe-button');
+if(calendarSubscribeButton){
+  const calendarId='979c95afee767498af15c3020bb563ba162b81e2e5654c03178dcc173cf74a44@group.calendar.google.com';
+  calendarSubscribeButton.href=`https://calendar.google.com/calendar/u/0?cid=${encodeURIComponent(btoa(calendarId))}`;
+}
 
 if(rsvpForm){
   const guestFields=document.querySelector('#guest-fields');

@@ -739,6 +739,11 @@ nav a:hover::after {
   margin-bottom: 12px;
 }
 
+.calendar-subscribe-button {
+  display: inline-block;
+  margin-top: 16px;
+}
+
 @media (max-width: 600px) {
   .calendar-entry iframe {
     height: 540px;
