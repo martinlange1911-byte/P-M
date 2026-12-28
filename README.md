@@ -47,7 +47,7 @@ Bis die URL eingetragen ist, meldet das Formular ausdrücklich, dass die Antwort
 
 ## Google Kalender
 
-Der Hochzeitskalender wird öffentlich in der Anmeldungssektion eingebettet. Der Button **Zum Google Kalender hinzufügen** öffnet Googles native Kalender-Abo-Seite für denselben Kalender; Gäste können ihn dort ihrem Google-Konto hinzufügen, ohne eine Kalenderdatei zu importieren. Eine Anmeldung bei Google und das Bestätigen des Abonnements können erforderlich sein. Es wird keine OAuth-App-Berechtigung angefordert.
+Der Button **Zum Google Kalender hinzufügen** öffnet Googles native Kalender-Abo-Seite; Gäste können den Kalender dort ihrem Google-Konto hinzufügen, ohne eine Kalenderdatei zu importieren. Eine Anmeldung bei Google und das Bestätigen des Abonnements können erforderlich sein. Es wird keine OAuth-App-Berechtigung angefordert.
 
 In Google Kalender muss der dafür verwendete Kalender öffentlich freigegeben sein. Alle Termine und Details dieses Kalenders sind dann öffentlich sichtbar; verwendet deshalb keinen Kalender mit privaten Terminen.
 

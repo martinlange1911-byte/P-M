@@ -727,27 +727,8 @@ nav a:hover::after {
   text-align: center;
 }
 
-.calendar-entry iframe {
-  display: block;
-  width: 100%;
-  height: 600px;
-  border: 0;
-  background: #fff;
-}
-
-.calendar-entry h3 {
-  margin-bottom: 12px;
-}
-
 .calendar-subscribe-button {
   display: inline-block;
-  margin-top: 16px;
-}
-
-@media (max-width: 600px) {
-  .calendar-entry iframe {
-    height: 540px;
-  }
 }
 
 /* Gestaltet die Formularmeldung. */
