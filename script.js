@@ -7,58 +7,95 @@ updateCountdown();setInterval(updateCountdown,1000);
 const toggle=document.querySelector('.menu-toggle'),nav=document.querySelector('#nav');toggle?.addEventListener('click',()=>{const open=nav.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'×':'☰'});nav?.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');toggle?.setAttribute('aria-expanded','false');if(toggle)toggle.textContent='☰'}));
 const rsvpForm=document.querySelector('#rsvp-form');
 
+const googleCalendarClientId='792532356903-sj2gskqvmljap5es0mg1pku0882jhi5e.apps.googleusercontent.com';
 const calendarEvents=[
   {
+    id:'pianmartin20270501trauung',
     title:'Trauung P&M',
-    start:'20270501T130000',
-    end:'20270501T140000',
+    start:'2027-05-01T13:00:00',
+    end:'2027-05-01T14:00:00',
     location:'Martin-Luther-Kirche Lohe, Loher Str. 12, 32545 Bad Oeynhausen',
     description:'https://www.google.com/maps/place/Martin-Luther-Kirche+Lohe+-+Ev.+Emmaus-Kirchengemeinde+Bad+Oeynhausen/@52.1789737,8.7966573,17z/data=!3m1!4b1!4m6!3m5!1s0x47ba6d0ff6d95eb3:0xa16dfd9204fe12c4!8m2!3d52.1789737!4d8.7992322!16s%2Fg%2F121lspbv'
   },
   {
+    id:'pianmartin20270501feier',
     title:'Hochzeitsfeier P&M',
-    start:'20270501T143000',
-    end:'20270501T233000',
+    start:'2027-05-01T14:30:00',
+    end:'2027-05-01T23:30:00',
     location:'Gut Böckel, Rilkestraße 18, 32289 Rödinghausen-Bieren',
     description:'https://www.google.com/maps/place/Gut+B%C3%B6ckel/@52.2252998,8.5156535,18z/data=!3m1!4b1!4m6!3m5!1s0x47ba0532d34783f9:0xcaba94e6f25c1439!8m2!3d52.2252998!4d8.516941!16s%2Fg%2F1225dcm1'
   }
 ];
 
-function formatCalendarDate(date){
-  return date.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/, 'Z');
-}
+const calendarButton=document.querySelector('#calendar-download-button');
+if(calendarButton){
+  const calendarStatus=document.createElement('p');
+  calendarStatus.id='calendar-status';
+  calendarStatus.setAttribute('role','status');
+  calendarStatus.setAttribute('aria-live','polite');
+  calendarButton.insertAdjacentElement('afterend',calendarStatus);
 
-const calendarDownloadButton=document.querySelector('#calendar-download-button');
-calendarDownloadButton?.addEventListener('click',()=>{
-  const now=formatCalendarDate(new Date());
-  const escapeIcs=(value)=>String(value).replace(/\\/g,'\\\\').replace(/,/g,'\\,').replace(/;/g,'\\;').replace(/\n/g,'\\n');
-  const events=calendarEvents.map(event=>[
-    'BEGIN:VEVENT',
-    `UID:${formatCalendarDate(new Date())}-${event.title.replace(/[^a-zA-Z0-9]/g,'')}@hochzeit`,
-    `DTSTAMP:${now}`,
-    `DTSTART;TZID=Europe/Berlin:${event.start}`,
-    `DTEND;TZID=Europe/Berlin:${event.end}`,
-    `SUMMARY:${escapeIcs(event.title)}`,
-    `LOCATION:${escapeIcs(event.location)}`,
-    `DESCRIPTION:${escapeIcs(event.description)}`,
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    'DESCRIPTION:Erinnerung',
-    'TRIGGER:-P1D',
-    'END:VALARM',
-    'END:VEVENT'
-  ].join('\r\n')).join('\r\n');
-  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Pia & Martin//Hochzeit//DE','CALSCALE:GREGORIAN','METHOD:PUBLISH',events,'END:VCALENDAR'].join('\r\n');
-  const blob=new Blob([ics],{type:'text/calendar;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');
-  link.href=url;
-  link.download='Hochzeit-Pia-Martin.ics';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-});
+  function requestCalendarAccessToken(){
+    return new Promise((resolve,reject)=>{
+      const tokenClient=google.accounts.oauth2.initTokenClient({
+        client_id:googleCalendarClientId,
+        scope:'https://www.googleapis.com/auth/calendar.events',
+        callback:response=>{
+          if(response.error) reject(new Error(response.error));
+          else resolve(response.access_token);
+        },
+        error_callback:error=>reject(new Error(error.type||'popup_error'))
+      });
+      tokenClient.requestAccessToken({prompt:''});
+    });
+  }
+
+  async function addCalendarEvent(event,accessToken){
+    const response=await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events`,{
+      method:'POST',
+      headers:{Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'},
+      body:JSON.stringify({
+        id:event.id,
+        summary:event.title,
+        location:event.location,
+        description:event.description,
+        start:{dateTime:event.start,timeZone:'Europe/Berlin'},
+        end:{dateTime:event.end,timeZone:'Europe/Berlin'},
+        reminders:{useDefault:false,overrides:[{method:'popup',minutes:1440}]}
+      })
+    });
+    if(response.status===409) return 'already-added';
+    if(!response.ok) throw new Error(`calendar_api_${response.status}`);
+    return 'added';
+  }
+
+  calendarButton.addEventListener('click',async()=>{
+    if(googleCalendarClientId==='YOUR_GOOGLE_OAUTH_CLIENT_ID'){
+      calendarStatus.textContent='Der Google-Kalenderzugriff ist noch nicht eingerichtet.';
+      return;
+    }
+    calendarButton.disabled=true;
+    calendarStatus.textContent='Bitte bestätige den Zugriff auf deinen Google Kalender.';
+    try{
+      const accessToken=await requestCalendarAccessToken();
+      const results=await Promise.allSettled(calendarEvents.map(event=>addCalendarEvent(event,accessToken)));
+      const completed=results.filter(result=>result.status==='fulfilled').length;
+      if(completed===calendarEvents.length){
+        calendarStatus.textContent='Beide Termine sind jetzt in deinem Google Kalender.';
+      }else if(completed>0){
+        calendarStatus.textContent=`${completed} von ${calendarEvents.length} Terminen wurden eingetragen. Klicke erneut, um den fehlenden Termin hinzuzufügen.`;
+      }else{
+        throw new Error('calendar_api_failed');
+      }
+    }catch(error){
+      calendarStatus.textContent=error.message==='access_denied'
+        ? 'Der Kalenderzugriff wurde nicht erlaubt.'
+        : 'Der Kalenderzugriff ist fehlgeschlagen. Bitte versuche es erneut.';
+    }finally{
+      calendarButton.disabled=false;
+    }
+  });
+}
 
 if(rsvpForm){
   const guestFields=document.querySelector('#guest-fields');
