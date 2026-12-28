@@ -10,11 +10,14 @@ if(rsvpForm){
   const guestFields=document.querySelector('#guest-fields');
   const submitButton=rsvpForm.querySelector('[type="submit"]');
   const status=document.querySelector('#form-status');
+  const getRsvpPersonCount=()=>Number(rsvpForm.querySelector('[name="people"]')?.value)||0;
 
   rsvpForm.addEventListener('submit',e=>{
     e.preventDefault();
     if(!rsvpEndpoint){
-      status.textContent='Die Online-Anmeldung ist noch nicht eingerichtet. Eure Antwort wurde nicht gespeichert.';
+      status.textContent=getRsvpPersonCount()===1
+        ? 'Die Online-Anmeldung ist noch nicht eingerichtet. Deine Antwort wurde nicht gespeichert.'
+        : 'Die Online-Anmeldung ist noch nicht eingerichtet. Eure Antwort wurde nicht gespeichert.';
       return;
     }
 
@@ -53,23 +56,33 @@ if(rsvpForm){
       window.clearTimeout(responseTimeout);
       submitButton.disabled=false;
       if(event.data.ok){
-        status.textContent='Vielen Dank, eure Rückmeldung wurde gespeichert. Die Seite wird in wenigen Sekunden aktualisiert.';
+        status.textContent=getRsvpPersonCount()===1
+          ? 'Vielen Dank, deine Rückmeldung wurde gespeichert. Die Seite wird in wenigen Sekunden aktualisiert.'
+          : 'Vielen Dank, eure Rückmeldung wurde gespeichert. Die Seite wird in wenigen Sekunden aktualisiert.';
         window.setTimeout(()=>window.location.reload(),4000);
       }else if(event.data.alreadySubmitted){
-        status.textContent='Mit diesem persönlichen Kennwort wurde bereits eine Rückmeldung abgegeben. Falls noch etwas korrigiert werden muss, meldet euch bitte bei uns 😊';
+        status.textContent=getRsvpPersonCount()===1
+          ? 'Mit diesem persönlichen Kennwort wurde bereits eine Rückmeldung abgegeben. Falls noch etwas korrigiert werden muss, melde dich bitte bei uns 😊'
+          : 'Mit diesem persönlichen Kennwort wurde bereits eine Rückmeldung abgegeben. Falls noch etwas korrigiert werden muss, meldet euch bitte bei uns 😊';
       }else{
-        status.textContent='Die Rückmeldung konnte nicht gespeichert werden. Bitte versucht es später erneut.';
+        status.textContent=getRsvpPersonCount()===1
+          ? 'Die Rückmeldung konnte nicht gespeichert werden. Bitte versuche es später erneut.'
+          : 'Die Rückmeldung konnte nicht gespeichert werden. Bitte versucht es später erneut.';
       }
     };
     window.addEventListener('message',handleResponse);
     const responseTimeout=window.setTimeout(()=>{
       window.removeEventListener('message',handleResponse);
       submitButton.disabled=false;
-      status.textContent='Keine Bestätigung vom Google-Sheets-Endpunkt erhalten. Bitte prüft die Eintragung, bevor ihr erneut absendet.';
+      status.textContent=getRsvpPersonCount()===1
+        ? 'Keine Bestätigung vom Google-Sheets-Endpunkt erhalten. Bitte prüfe die Eintragung, bevor du erneut absendest.'
+        : 'Keine Bestätigung vom Google-Sheets-Endpunkt erhalten. Bitte prüft die Eintragung, bevor ihr erneut absendet.';
     },20000);
 
     submitButton.disabled=true;
-    status.textContent='Eure Rückmeldung wird gespeichert …';
+    status.textContent=getRsvpPersonCount()===1
+      ? 'Deine Rückmeldung wird gespeichert …'
+      : 'Eure Rückmeldung wird gespeichert …';
     rsvpForm.action=rsvpEndpoint;
     rsvpForm.target=responseFrame.name;
     rsvpForm.submit();
