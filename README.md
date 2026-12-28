@@ -45,17 +45,11 @@ Die Passwortabfrage blendet die statische Website zunächst aus; sie ersetzt kei
 
 Bis die URL eingetragen ist, meldet das Formular ausdrücklich, dass die Antwort nicht gespeichert wurde. Der öffentliche Web-App-Endpunkt nimmt Formulareingaben entgegen, gibt aber keine Tabelleninhalte zurück. Da er öffentlich erreichbar sein muss, kann er dennoch Spam-Eingaben erhalten. Die Tabelle sollte nicht öffentlich geteilt werden.
 
-## Google Kalender einrichten
+## Google Kalender
 
-Der Button „Im Kalender eintragen“ fügt nach der Google-Berechtigungsabfrage beide Hochzeitstermine direkt in den primären Kalender des angemeldeten Google-Kontos ein. Dafür ist einmalig eine OAuth-Client-ID nötig:
+Der Hochzeitskalender wird öffentlich in der Anmeldungssektion eingebettet und benötigt keine Google-Anmeldung der Gäste. In Google Kalender muss der dafür verwendete Kalender öffentlich freigegeben sein. Alle Termine und Details dieses Kalenders sind dann öffentlich sichtbar; verwendet deshalb keinen Kalender mit privaten Terminen.
 
-1. Erstellt in der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt und aktiviert darin die **Google Calendar API**.
-2. Richtet den OAuth-Zustimmungsbildschirm ein und erstellt unter **Clients** eine OAuth-Client-ID vom Typ **Webanwendung**.
-3. Tragt als autorisierte JavaScript-Quelle die Website-Origin `https://pia-und-martin-heiraten.de` ein. Für lokale Tests ergänzt ihr die tatsächlich verwendete Origin, zum Beispiel `http://localhost:5500`.
-4. Ersetzt in `script.js` den Wert `YOUR_GOOGLE_OAUTH_CLIENT_ID` durch die Client-ID. Eine Client-ID ist öffentlich und kein Geheimnis.
-5. Veröffentlicht `index.html` und `script.js` neu. Beim ersten Klick wählen Gäste ihr Google-Konto aus und erlauben den Kalenderzugriff. Danach legt derselbe Klick beide Termine an; erneute Klicks erzeugen keine Duplikate.
-
-Google OAuth kann je nach Veröffentlichungs- und Zustimmungsbildschirm-Konfiguration einen Hinweis auf eine nicht verifizierte App anzeigen oder den Zugriff auf eingetragene Testkonten beschränken. Automatisches Eintragen ist hier auf Google Kalender beschränkt; andere Kalenderanbieter bieten Websites keinen einheitlichen Berechtigungszugriff.
+Die Einbettung zeigt Termine an, trägt sie aber nicht automatisch in persönliche Kalender ein. Die Rückmeldungen der Gäste werden unabhängig davon weiterhin über das bestehende Formular und Apps Script gespeichert.
 
 ## Eigene Domain und Veröffentlichung
 
