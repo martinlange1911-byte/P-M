@@ -6,6 +6,60 @@ function updateCountdown(){const now=new Date();let diff=Math.max(0,weddingDate-
 updateCountdown();setInterval(updateCountdown,1000);
 const toggle=document.querySelector('.menu-toggle'),nav=document.querySelector('#nav');toggle?.addEventListener('click',()=>{const open=nav.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'×':'☰'});nav?.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');toggle?.setAttribute('aria-expanded','false');if(toggle)toggle.textContent='☰'}));
 const rsvpForm=document.querySelector('#rsvp-form');
+
+const calendarEvents=[
+  {
+    title:'Trauung P&M',
+    start:'20270501T130000',
+    end:'20270501T140000',
+    location:'Martin-Luther-Kirche Lohe, Loher Str. 12, 32545 Bad Oeynhausen',
+    description:'https://www.google.com/maps/place/Martin-Luther-Kirche+Lohe+-+Ev.+Emmaus-Kirchengemeinde+Bad+Oeynhausen/@52.1789737,8.7966573,17z/data=!3m1!4b1!4m6!3m5!1s0x47ba6d0ff6d95eb3:0xa16dfd9204fe12c4!8m2!3d52.1789737!4d8.7992322!16s%2Fg%2F121lspbv'
+  },
+  {
+    title:'Hochzeitsfeier P&M',
+    start:'20270501T143000',
+    end:'20270501T233000',
+    location:'Gut Böckel, Rilkestraße 18, 32289 Rödinghausen-Bieren',
+    description:'https://www.google.com/maps/place/Gut+B%C3%B6ckel/@52.2252998,8.5156535,18z/data=!3m1!4b1!4m6!3m5!1s0x47ba0532d34783f9:0xcaba94e6f25c1439!8m2!3d52.2252998!4d8.516941!16s%2Fg%2F1225dcm1'
+  }
+];
+
+function formatCalendarDate(date){
+  return date.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/, 'Z');
+}
+
+const calendarDownloadButton=document.querySelector('#calendar-download-button');
+calendarDownloadButton?.addEventListener('click',()=>{
+  const now=formatCalendarDate(new Date());
+  const escapeIcs=(value)=>String(value).replace(/\\/g,'\\\\').replace(/,/g,'\\,').replace(/;/g,'\\;').replace(/\n/g,'\\n');
+  const events=calendarEvents.map(event=>[
+    'BEGIN:VEVENT',
+    `UID:${formatCalendarDate(new Date())}-${event.title.replace(/[^a-zA-Z0-9]/g,'')}@hochzeit`,
+    `DTSTAMP:${now}`,
+    `DTSTART;TZID=Europe/Berlin:${event.start}`,
+    `DTEND;TZID=Europe/Berlin:${event.end}`,
+    `SUMMARY:${escapeIcs(event.title)}`,
+    `LOCATION:${escapeIcs(event.location)}`,
+    `DESCRIPTION:${escapeIcs(event.description)}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:Erinnerung',
+    'TRIGGER:-P1D',
+    'END:VALARM',
+    'END:VEVENT'
+  ].join('\r\n')).join('\r\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Pia & Martin//Hochzeit//DE','CALSCALE:GREGORIAN','METHOD:PUBLISH',events,'END:VCALENDAR'].join('\r\n');
+  const blob=new Blob([ics],{type:'text/calendar;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='Hochzeit-Pia-Martin.ics';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
+
 if(rsvpForm){
   const guestFields=document.querySelector('#guest-fields');
   const submitButton=rsvpForm.querySelector('[type="submit"]');

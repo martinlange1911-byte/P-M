@@ -719,6 +719,14 @@ nav a:hover::after {
   font-size: .85rem;
 }
 
+.calendar-entry {
+  position: relative;
+  z-index: 1;
+  max-width: 740px;
+  margin: 18px auto 0;
+  text-align: center;
+}
+
 /* Gestaltet die Formularmeldung. */
 .gifts {
   background: var(--surface);
